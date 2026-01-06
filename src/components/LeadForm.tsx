@@ -5,10 +5,13 @@ import { useState, FormEvent } from "react";
 
 type LeadFormProps = {
   onSubmit: (data: {
+    id?: string;
     name: string;
     email: string;
     company?: string;
     phone?: string;
+    source?: string;
+    campaign?: string;
   }) => void;
 };
 
@@ -31,17 +34,46 @@ export default function LeadForm({ onSubmit }: LeadFormProps) {
 
     setIsSubmitting(true);
     try {
-      // Later we’ll POST this to /api/leads and store in Postgres.
-      // For now we just pass the data up.
-      onSubmit({ name, email, company, phone });
-    } catch (err) {
+      const payload = {
+        name,
+        email,
+        company: company || undefined,
+        phone: phone || undefined,
+        source: "linkedin", // later we can make this dynamic
+        campaign: undefined,
+      };
+
+      const res = await fetch("/api/leads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error || "Failed to save lead");
+      }
+
+      const data = await res.json();
+      const savedLead = data.lead ?? payload;
+
+      onSubmit(savedLead);
+        } catch (err: unknown) {
       console.error(err);
-      setError("Something went wrong. Please try again.");
+
+      let message = "Something went wrong. Please try again.";
+      if (err instanceof Error && err.message) {
+        message = err.message;
+      }
+
+      setError(message);
     } finally {
+
       setIsSubmitting(false);
     }
   };
 
+  // 👇 THIS RETURN IS WHAT MAKES IT A JSX COMPONENT
   return (
     <form
       onSubmit={handleSubmit}
